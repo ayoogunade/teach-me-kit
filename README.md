@@ -20,7 +20,7 @@ Needs Python 3 and ffmpeg. The voice model goes to `~/.cache/teachkit/models` (o
 2. Write the content: `scene(chapter, steps)`, steps from `S(sentences, draw_fn)` and the builders in `cards.py` (`title_card`, `bullet_steps`, `definition_frame`, `writedown_step`, `predict_steps`, `mistake`, `table`, `summary_frame`, `tips_steps`, `end_quiz`, `flashcards_step`), and flashcards with `card(term, definition)`. Only write custom draw functions for topic-specific animations (tables filling in, traces, graphs).
 3. `python3 <repo>/teachkit/build.py <work>/<ID> estimate`: keep it at or under 25:00 before any TTS.
 4. `... list`, then `... preview s:i s:i ...` on the 4 to 6 busiest steps and look at the PNGs. Fix overlaps now.
-5. `... render` in the background (`nohup ... > render.log 2>&1 &`) and poll the log. A 20 minute lesson renders in roughly 10 to 15 minutes on 2 CPUs.
+5. `... render` in the background (`nohup ... > render.log 2>&1 &`) and poll the log. A 20 minute lesson renders in roughly 10 to 15 minutes on 2 CPUs. Renders queue: if another render is running on the machine, the log says so and this one waits its turn (set `TEACHKIT_PARALLEL=1` to skip the queue on a big machine).
 6. The render ends with `check`, which must print `CHECK OK`. Look at the frames it saves in `build/check/`.
 7. Output in `<work>/<ID>/out/`: `<out_name>.mp4` (captions + chapters inside), `<out_name>.srt`, `<out_name>_flashcards.txt` (`~` between term and definition, `*` between cards).
 

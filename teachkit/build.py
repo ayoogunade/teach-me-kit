@@ -160,9 +160,11 @@ def encode_scenes():
             for s in ss: f.write(f"file '{FR}/s{si:02}_{s['idx']:03}.png'\nduration {s['dur']:.6f}\n")
             f.write(f"file '{FR}/s{si:02}_{ss[-1]['idx']:03}.png'\n")
         total = sum(s['nfr'] for s in ss); tmp = f'{SC}/scene{si:02}.tmp.mp4'
-        cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', lst, '-vf', f'fps={FPS},format=yuv420p',
-               '-frames:v', str(total), '-c:v', 'libx264', '-preset', 'veryfast', '-tune', 'stillimage', '-crf', '20',
-               '-pix_fmt', 'yuv420p', '-r', str(FPS), '-threads', '1', tmp]
+        # Duplicate frames at the output (-fps_mode cfr), not with the fps filter: the filter queues every copy of a
+        # long-held slide at once (a 20 s slide = 600 frames, ~3.4 GB) and gets OOM-killed. Same output, ~250 MB.
+        cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', lst, '-vf', 'format=yuv420p',
+               '-fps_mode', 'cfr', '-r', str(FPS), '-frames:v', str(total), '-c:v', 'libx264', '-preset', 'veryfast',
+               '-tune', 'stillimage', '-crf', '20', '-pix_fmt', 'yuv420p', '-threads', '1', tmp]
         procs.append((subprocess.Popen(cmd), tmp, out, si))
         while len([p for p in procs if p[0].poll() is None]) >= 2: time.sleep(0.5)
     for p, tmp, out, si in procs:
@@ -251,6 +253,15 @@ if __name__ == '__main__':
             for p in glob.glob(f'{FR}/s{n:02}_*.png') + glob.glob(f'{SC}/scene{n:02}.mp4'): os.remove(p)
         print('cleaned')
     elif CMD == 'render':
+        # One render at a time per machine: parallel renders on a small CPU count thrash (about 3x slower overall).
+        # Set TEACHKIT_PARALLEL=1 to skip the lock on a big machine.
+        import fcntl
+        lockf = open(os.path.join(os.path.dirname(MODELS), 'render.lock'), 'w')
+        if not os.environ.get('TEACHKIT_PARALLEL'):
+            try: fcntl.flock(lockf, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                print('another render is running; waiting for it to finish (this is normal, do not restart)', flush=True)
+                fcntl.flock(lockf, fcntl.LOCK_EX)
         t0 = time.time(); do_tts(); print(f'[{time.time() - t0:.0f}s]')
         render_frames(); print(f'[{time.time() - t0:.0f}s]')
         encode_scenes(); print(f'[{time.time() - t0:.0f}s]')
